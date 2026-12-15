@@ -1,0 +1,1091 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eceff3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1218" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Workout Log">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Workout Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: one phone-width column. Sticky workout switch on top, supersets as pairs of cards, bottom tab bar. */
+:root {
+  --bg: #eceff3;
+  --surface: #ffffff;
+  --surface2: #e3e7ed;
+  --fg: #141922;
+  --muted: #5a6475;
+  --line: #d0d6df;
+  --accent: #2a4bd7;
+  --green: #1c8049;
+  --green-bg: #d7f0e1;
+  --amber: #9a6000;
+  --amber-bg: #fae9c4;
+  --red: #bb3326;
+  --red-bg: #f7dad6;
+  --shadow: rgba(20, 25, 34, 0.16);
+  --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --font-body: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1218; --surface: #171c24; --surface2: #222935; --fg: #eceff5; --muted: #9aa4b5; --line: #2a313e;
+    --accent: #93a8ff; --green: #55d68a; --green-bg: #16372a; --amber: #f2ba42; --amber-bg: #39300f;
+    --red: #ff8b7e; --red-bg: #3d1f1c; --shadow: rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1218; --surface: #171c24; --surface2: #222935; --fg: #eceff5; --muted: #9aa4b5; --line: #2a313e;
+  --accent: #93a8ff; --green: #55d68a; --green-bg: #16372a; --amber: #f2ba42; --amber-bg: #39300f;
+  --red: #ff8b7e; --red-bg: #3d1f1c; --shadow: rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 16px/1.4 var(--font-body);
+  padding-block: 0 104px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 10; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 520px; margin: 0 auto; }
+.num { font-variant-numeric: tabular-nums; }
+
+.s-G { --c: var(--green); --cb: var(--green-bg); }
+.s-Y { --c: var(--amber); --cb: var(--amber-bg); }
+.s-R { --c: var(--red); --cb: var(--red-bg); }
+
+/* sticky top */
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: var(--bg); padding: 10px 0 10px; display: grid; gap: 8px; }
+.toprow { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.date { font-family: var(--font-display); font-weight: 600; font-size: 20px; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+.count { font-family: var(--font-display); font-weight: 700; font-size: 20px; min-width: 2.5em; text-align: right; }
+.sync { border: 0; border-radius: 99px; padding: 4px 11px 4px 9px; min-height: 32px; font-size: 13px; font-weight: 600; background: var(--cb); color: var(--c); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sync::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.titlerow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 4px; }
+.titlerow h1 { margin: 0; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--surface2); border-radius: 12px; padding: 4px; gap: 4px; }
+.seg button { border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 15px; min-height: 40px; border-radius: 9px; padding: 0 8px; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px var(--shadow); }
+.seg.big button { font-family: var(--font-display); font-weight: 700; font-size: 24px; letter-spacing: .02em; min-height: 52px; text-transform: uppercase; }
+.prog { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; }
+.prog i { height: 7px; border-radius: 4px; background: var(--surface2); }
+.prog i[class^="s-"] { background: var(--c); }
+
+.opts { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 2px 0 14px; }
+.opt { display: flex; align-items: center; gap: 8px; }
+.opt .lab { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.opt .seg button { min-height: 36px; min-width: 40px; font-size: 14px; }
+
+.ss { display: grid; gap: 10px; margin-bottom: 18px; }
+.sslab { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+.sslab::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.sssets { order: 1; display: flex; align-items: center; gap: 8px; }
+.sssets .seg button { min-width: 40px; min-height: 36px; font-size: 14px; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; scroll-margin: 180px 0 90px; }
+.head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; background: transparent; text-align: left; padding: 14px; min-height: 56px; }
+.name { font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1.1; letter-spacing: .01em; min-width: 0; }
+.sub { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; padding: 4px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; background: var(--cb); color: var(--c); }
+.pill.none { background: var(--surface2); color: var(--muted); }
+.logged .head .right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.logged .val { font-family: var(--font-display); font-weight: 700; font-size: 24px; }
+.body { padding: 0 14px 14px; display: grid; gap: 12px; }
+.stepper { display: grid; grid-template-columns: 60px 1fr 60px; gap: 8px; align-items: stretch; }
+.stepper button { border: 0; background: var(--surface2); border-radius: 12px; font-family: var(--font-display); font-weight: 700; font-size: 34px; min-height: 60px; line-height: 1; }
+.stepper button:active { transform: scale(.97); }
+.wtbox { display: grid; place-items: center; text-align: center; }
+.wtbox input { width: 100%; border: 0; background: transparent; color: var(--fg); text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 50px; line-height: 1; padding: 0; min-width: 0; font-variant-numeric: tabular-nums; }
+.wtbox small { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.bwin { width: 76px; min-height: 36px; border: 0; border-radius: 9px; background: var(--surface2); color: var(--fg); text-align: center; font: 600 15px var(--font-body); padding: 0 6px; }
+.bwin::placeholder { color: var(--muted); }
+.warm { font-size: 14px; color: var(--muted); text-align: center; margin-top: -4px; }
+.repslab { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; }
+.sets { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.set { border: 2px solid var(--line); background: transparent; border-radius: 10px; min-height: 48px; display: grid; place-items: center; padding: 3px; line-height: 1.1; }
+.set small { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.set b { font-family: var(--font-display); font-size: 24px; }
+.set[aria-pressed="true"] { border-color: var(--accent); background: var(--surface2); }
+.chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 8px; }
+.chip { border: 0; border-bottom: 4px solid var(--c); background: var(--surface2); border-radius: 10px 10px 6px 6px; min-height: 56px; font-family: var(--font-display); font-weight: 700; font-size: 26px; }
+.chip:active { transform: scale(.96); }
+.chip:disabled { opacity: .35; cursor: default; transform: none; }
+.chip[aria-pressed="true"] { background: var(--c); color: var(--bg); }
+
+.done { background: var(--green-bg); color: var(--green); border-radius: 12px; padding: 12px 14px; font-weight: 600; margin-bottom: 14px; }
+.note { background: var(--surface2); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; font-size: 15px; }
+
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 32px; letter-spacing: .02em; text-transform: uppercase; margin: 14px 0 4px; }
+.lede { color: var(--muted); font-size: 15px; margin: 0 0 14px; }
+.rest-group { margin-bottom: 18px; display: grid; gap: 8px; }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 12px 14px; min-height: 68px; }
+.box { flex: none; width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--muted); display: grid; place-items: center; font-weight: 700; color: var(--bg); }
+.row[aria-pressed="true"] .box { background: var(--green); border-color: var(--green); }
+.row[aria-pressed="true"] .rname { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.rname { font-weight: 600; font-size: 17px; }
+.rmeta { font-size: 14px; color: var(--muted); }
+
+.sess { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+.sesshead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.sesshead b { font-family: var(--font-display); font-size: 20px; letter-spacing: .02em; text-transform: uppercase; }
+.sesshead span { color: var(--muted); font-size: 14px; }
+.hrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.hrow .hv { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; min-height: 48px; padding: 0 16px; font-weight: 600; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.btn.warn { background: var(--red-bg); border-color: var(--red); color: var(--red); }
+.danger { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); }
+.danger .lede { margin: 8px 0 0; }
+.btnrow { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 16px; }
+textarea { width: 100%; min-height: 120px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; padding: 10px; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; margin-bottom: 10px; }
+.empty { color: var(--muted); padding: 10px 4px 14px; }
+
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; background: var(--surface); border-top: 1px solid var(--line);
+  padding: 6px max(16px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+nav.tabs .in { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+nav.tabs button { border: 0; background: transparent; color: var(--muted); min-height: 54px; border-radius: 10px; font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: .04em; text-transform: uppercase; }
+nav.tabs button[aria-pressed="true"] { color: var(--accent); background: var(--surface2); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); max-width: min(420px, calc(100vw - 32px)); text-align: center; background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 16px; font-weight: 600; font-size: 14px; z-index: 11; }
+.timer { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; padding: 8px 8px 8px 16px; background: var(--surface); border: 2px solid var(--accent); border-radius: 14px; scroll-margin: 180px 0 90px; }
+.timer .tlab { flex: 1; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.timer b { font-family: var(--font-display); font-size: 32px; line-height: 1; margin-right: 4px; }
+.timer.over { background: var(--green-bg); border-color: var(--green); }
+.timer.over .tlab, .timer.over b { color: var(--green); }
+.veil { position: fixed; inset: 0; z-index: 12; background: rgba(0, 0, 0, 0.55); display: flex; justify-content: center; align-items: flex-start; padding: calc(72px + env(safe-area-inset-top, 0px)) 16px 0; }
+.ask { width: min(360px, 100%); display: grid; gap: 10px; background: var(--surface); border-radius: 14px; padding: 16px; }
+.ask p { margin: 0 0 4px; font-weight: 600; }
+button.hrow { width: 100%; border: 0; border-top: 1px solid var(--line); background: transparent; text-align: left; padding: 5px 0; min-height: 44px; }
+.backup { margin-top: 24px; }
+.backup .lede { margin: 8px 0 12px; }
+.edit { display: grid; gap: 10px; border-top: 1px solid var(--line); padding: 10px 0; }
+.flds { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
+.fld { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.fld input { width: 100%; min-width: 0; min-height: 44px; border: 0; border-radius: 9px; background: var(--surface2); color: var(--fg); text-align: center; font: 600 18px var(--font-body); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .stepper button:active, .chip:active { transform: none; } }
+</style>
+</head><body>
+<div class="wrap"><div id="app"></div></div>
+<nav class="tabs" aria-label="Sections"><div class="in" id="tabs"></div></nav>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+//#LOGIC
+const WORKOUTS = {
+  A: [
+    { ss: 'A', name: 'Bulgarian Split Squat' }, { ss: 'A', name: 'Pull-Ups', bw: true },
+    { ss: 'B', name: 'Incline DB Press' }, { ss: 'B', name: '1-Arm DB Row' },
+    { ss: 'C', name: 'Incline DB Curl' }, { ss: 'C', name: 'Lateral Raise' }
+  ],
+  B: [
+    { ss: 'A', name: 'DB Romanian Deadlift' }, { ss: 'A', name: 'Weighted Dips', bw: true },
+    { ss: 'B', name: 'Reverse Lunge' }, { ss: 'B', name: 'Pull-Ups', bw: true },
+    { ss: 'C', name: 'DB Overhead Press' }, { ss: 'C', name: 'Calf Raise' }
+  ]
+};
+// Exercises swapped out in Dec 2026. Old log rows that use them still import from a CSV.
+const RETIRED = ['DB Bench Press', 'Rear Delt Raise', 'Overhead Triceps Ext.', 'Incline DB Curl'];
+// Rep range is fixed per exercise: heavier for the big lifts, higher for raises, curls and calves.
+const HIGH_REPS = ['Lateral Raise', 'Incline DB Curl', 'Calf Raise', 'Rear Delt Raise', 'Overhead Triceps Ext.'];
+const rangeOf = ex => (HIGH_REPS.includes(ex) ? [10, 15] : [6, 10]);
+// Weight jump per exercise: bigger for the leg lifts.
+const BIG_STEP = ['DB Romanian Deadlift', 'Bulgarian Split Squat', 'Reverse Lunge', 'Calf Raise'];
+const stepOf = ex => (BIG_STEP.includes(ex) ? 5 : 2.5);
+const STATUS_CODE = { GREEN: 'G', YELLOW: 'Y', RED: 'R' };
+const r05 = n => Math.round(n * 2) / 2;
+const isBw = n => Object.values(WORKOUTS).some(l => l.some(x => x.name === n && x.bw));
+function statusFor(reps, min, max) { return reps < min ? 'RED' : reps >= max ? 'GREEN' : 'YELLOW'; }
+function liveLog(log) { return log.filter(e => !e.x); }
+// One entry per exercise per session. rs holds the reps of each set (null = not done), k is the sets planned.
+// Entries logged before sets existed have neither and count as one finished set.
+const setsOf = e => e.rs || [e.r];
+const filled = rs => rs.filter(x => x != null);
+const isDone = e => filled(setsOf(e)).length >= (e.k || 1);
+// Add weight only when every planned set reaches the top. Drop only when the last set misses the bottom.
+function statusSets(rs, k, min, max) {
+  const f = filled(rs);
+  if (f[f.length - 1] < min) return 'RED';
+  return f.length >= k && f.every(r => r >= max) ? 'GREEN' : 'YELLOW';
+}
+const repsText = e => setsOf(e).map(r => (r == null ? '–' : r)).concat(Array(Math.max(0, (e.k || 1) - setsOf(e).length)).fill('–')).join(', ');
+
+// A session is one run through a workout. n numbers the runs of the same workout on the same day (0 for the first).
+const sessN = e => e.n || 0;
+const ordKey = e => (e.o != null ? e.o : e.t);
+const laterThan = (a, b) => !b || a.d > b.d || (a.d === b.d && ordKey(a) > ordKey(b));
+function latestSession(log, today, w) {
+  let m = -1;
+  for (const e of liveLog(log)) if (e.d === today && e.w === w && sessN(e) > m) m = sessN(e);
+  return m;
+}
+function sessionEntries(log, today, w, n) { return liveLog(log).filter(e => e.d === today && e.w === w && sessN(e) === n); }
+function isComplete(log, today, w, workouts) {
+  const m = latestSession(log, today, w);
+  return m >= 0 && sessionEntries(log, today, w, m).filter(isDone).length >= workouts[w].length;
+}
+// The session to show: the unfinished one, or a brand new one once the last one is finished.
+function freshSession(log, today, w, workouts) {
+  const m = latestSession(log, today, w);
+  if (m < 0) return 0;
+  return isComplete(log, today, w, workouts) ? m + 1 : m;
+}
+// Which workout to open: one picked by hand that is unfinished, else one started and unfinished, else the other from the last logged.
+function pickWorkout(log, today, wk, manual, workouts) {
+  if (wk && manual && !isComplete(log, today, wk, workouts)) return wk;
+  let best = null;
+  for (const w of Object.keys(workouts)) {
+    const m = latestSession(log, today, w);
+    if (m < 0 || isComplete(log, today, w, workouts)) continue;
+    const t = Math.max(...sessionEntries(log, today, w, m).map(ordKey));
+    if (!best || t > best.t) best = { w, t };
+  }
+  if (best) return best.w;
+  let last = null;
+  for (const e of liveLog(log)) if (laterThan(e, last)) last = e;
+  return last && last.w === 'A' ? 'B' : 'A';
+}
+// The most recent time this exercise was logged in any session other than the current one, in either workout.
+function prevEntry(log, cur, ex) {
+  let best = null;
+  for (const e of liveLog(log)) {
+    if (e.e !== ex || e.d > cur.d || e.dl) continue;
+    if (e.d === cur.d && e.w === cur.w && sessN(e) === (cur.n || 0)) continue;
+    if (laterThan(e, best)) best = e;
+  }
+  return best;
+}
+// Deloads follow Renaissance Periodization. The deload lasts one week, at about half the sets and half the reps.
+// First half of the week: the weight that opened this training block. Second half: half of that load.
+const DELOAD_DAYS = 7, BLOCK_DAYS = 35;
+const dayNum = d => Math.floor(Date.parse(d + 'T12:00:00Z') / 864e5);
+const deloadSets = n => Math.max(1, Math.floor(n / 2));
+const r25 = n => Math.round(n / 2.5) * 2.5;
+// The first time this exercise was logged since the previous deload (looking back six weeks at most).
+function blockStart(log, cur, ex, start) {
+  const mine = liveLog(log).filter(e => e.e === ex && e.d <= cur.d);
+  let since = '';
+  for (const e of mine) if (e.dl && e.d < start && e.d > since) since = e.d;
+  let best = null;
+  for (const e of mine) {
+    if (e.dl || e.d <= since || dayNum(start) - dayNum(e.d) > 42) continue;
+    if (e.d === cur.d && e.w === cur.w && sessN(e) === (cur.n || 0)) continue;
+    if (!best || laterThan(best, e)) best = e;
+  }
+  return best || prevEntry(log, cur, ex);
+}
+// Second half = this workout has already been done once during this deload.
+function secondHalf(log, cur, start) {
+  return liveLog(log).some(e => e.dl && e.w === cur.w && e.d >= start && e.d <= cur.d && !(e.d === cur.d && sessN(e) === (cur.n || 0)));
+}
+// Bodyweight lifts use negative numbers for pulley assistance, positive for added weight.
+// Half the load on those means half of bodyweight plus added weight, so it usually turns into assistance.
+function halfLoad(wt, bw, body) {
+  if (!bw) return r25(wt / 2);
+  if (body > 0) return r25((body + wt) / 2 - body);
+  return wt > 0 ? r25(wt / 2) : r25(wt * 1.5);
+}
+function deloadPlan(log, cur, ex, start, bw, body) {
+  const first = blockStart(log, cur, ex, start);
+  const half = secondHalf(log, cur, start);
+  if (!first) return { half, wt: null, reps: null };
+  return { half, wt: half ? halfLoad(first.wt, bw, body) : first.wt, reps: Math.max(1, Math.round(first.r / 2)) };
+}
+// Normal weeks ignore deload sessions, so training resumes from the last real weight.
+// GREEN adds the step (less help), RED subtracts it (more help or less load).
+function nextWeight(log, cur, ex, bw) {
+  const p = prevEntry(log, cur, ex);
+  if (!p) return null;
+  if (p.s !== 'GREEN' && p.s !== 'RED') return p.wt;
+  const next = r05(p.s === 'GREEN' ? p.wt + stepOf(ex) : p.wt - stepOf(ex));
+  if (!bw) return Math.max(0, next);
+  // A step never jumps over plain bodyweight: going between assisted and weighted always stops at 0.
+  return p.wt * next < 0 ? 0 : next;
+}
+// When to suggest a deload: three or more exercises short of an earlier session's reps twice running at the same
+// weight, or five weeks of training since the last deload.
+function deloadReason(log, today) {
+  const live = liveLog(log).slice().sort((a, b) => (a.d === b.d ? ordKey(a) - ordKey(b) : a.d < b.d ? -1 : 1));
+  let since = '';
+  for (const e of live) if (e.dl && e.d > since) since = e.d;
+  const block = live.filter(e => !e.dl && e.d > since && isDone(e));
+  const by = {};
+  block.forEach(e => (by[e.e] = by[e.e] || []).push(e));
+  const stalled = Object.values(by).filter(l => {
+    if (l.length < 3) return false;
+    const [a, b, c] = l.slice(-3);
+    return a.wt === b.wt && b.wt === c.wt && b.r < a.r && c.r < a.r;
+  }).length;
+  if (stalled >= 3) return stalled + ' exercises have lost reps two sessions in a row.';
+  if (block.length && dayNum(today) - dayNum(block[0].d) >= BLOCK_DAYS) return 'You have trained ' + Math.floor((dayNum(today) - dayNum(block[0].d)) / 7) + ' weeks since your last deload.';
+  return null;
+}
+// Rest day checklist: one list per run, same idea as workouts. Optional items never hold up the reset.
+const restKeyFor = (today, n) => (n ? today + '#' + n : today);
+function restN(key, today) {
+  if (key === today) return 0;
+  if (key.indexOf(today + '#') === 0) return parseInt(key.slice(today.length + 1), 10) || 0;
+  return -1;
+}
+function freshRest(rest, today, required) {
+  let m = -1;
+  for (const k of Object.keys(rest)) { const n = restN(k, today); if (n > m) m = n; }
+  if (m < 0) return 0;
+  const c = (rest[restKeyFor(today, m)] || { c: [] }).c;
+  return required.every(r => c.includes(r)) ? m + 1 : m;
+}
+
+function parseCsv(text) {
+  const t = String(text).replace(/\r/g, '').replace(/^﻿/, '');
+  const first = t.split('\n').find(l => l.trim()) || '';
+  const D = first.indexOf('\t') >= 0 ? '\t' : ',';
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === D) { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  row.push(cur); rows.push(row);
+  return rows.filter(r => r.some(x => x.trim() !== ''));
+}
+function toEntries(rows, workouts, now) {
+  const recs = [], bad = [];
+  rows.forEach((r, idx) => {
+    if (idx === 0 && /^date$/i.test((r[0] || '').trim())) return;
+    const d = (r[0] || '').trim();
+    const w = (r[1] || '').trim().replace(/^workout\s*/i, '').toUpperCase();
+    const e = (r[2] || '').trim();
+    const wt = parseFloat(String(r[3] || '').replace('−', '-').replace(',', '.'));
+    const reps = parseInt(r[4], 10);
+    let s = (r[5] || '').trim().toUpperCase();
+    let i = parseFloat(r[6]);
+    const n = parseInt(r[7], 10) || 0;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !workouts[w] || !(workouts[w].some(x => x.name === e) || RETIRED.includes(e)) || isNaN(wt) || isNaN(reps) || reps < 0) { bad.push(idx + 1); return; }
+    if (!STATUS_CODE[s]) s = statusFor(reps, ...rangeOf(e));
+    if (isNaN(i)) i = stepOf(e);
+    const rec = { d, w, e, n, wt, r: reps, s, i, t: now, o: now + idx };
+    const rs = String(r[8] || '').trim().split(/\s+/).filter(Boolean).slice(0, 3).map(x => (x === '-' ? null : parseInt(x, 10)));
+    const k = parseInt(r[9], 10);
+    if (rs.length && rs.every(x => x === null || x >= 0)) { rec.rs = rs; rec.k = k >= 1 && k <= 3 ? k : rs.length; }
+    if (/^yes$/i.test(String(r[10] || '').trim())) rec.dl = true;
+    const b = parseFloat(String(r[11] || '').replace(',', '.'));
+    if (b > 0) rec.bwt = b;
+    recs.push(rec);
+  });
+  return { recs, bad };
+}
+//#ENDLOGIC
+
+(function () {
+  const LS = 'workout-log-v1';
+  const $ = s => document.querySelector(s);
+  const fmt = n => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+  const disp = (wt, bw) => (bw ? (wt < 0 ? '−' + fmt(-wt) + ' lbs assist' : wt > 0 ? '+' + fmt(wt) + ' lbs' : 'BW') : fmt(wt) + ' lbs');
+  const todayStr = () => new Date().toLocaleDateString('en-CA');
+  const show = (name, wt) => (name === 'Calf Raise' && !wt ? 'BW' : disp(wt, isBw(name)));
+  const ek = e => [e.d, e.w, e.e, sessN(e)].join('|');
+
+  let S = loadLocal() || { log: [], rest: {}, set: { wk: null, sets: 1, range: '6-8', deload: false, inc: 2.5, st: 0 }, dr: { d: '', m: {}, mode: {} } };
+  S.log = S.log || []; S.rest = S.rest || {}; S.set = Object.assign({ sets: 1, range: '6-8', deload: false, inc: 2.5, st: 0 }, S.set || {});
+  let TODAY = todayStr();
+  if (!S.dr || S.dr.d !== TODAY) S.dr = { d: TODAY, m: {}, mode: {} };
+  S.dr.m = S.dr.m || {}; S.dr.mode = S.dr.mode || {};
+  let tab = 'train';
+  let forced = new Set();
+  let csvText = '';
+  let histMore = 30;
+  let importOpen = false;
+  let importMsg = '';
+  let resetArmed = false;
+  const picked = {}; // set slot chosen by hand, per exercise
+
+  const REST = [
+    ['Shoulders', [['Band Face Pull', 2, '15–20', 'Slow, pause at face, elbows high'], ['Band Pull-Apart', 2, '15–25', 'Control return, no shrugging'], ['Band External Rotation (each side)', 2, '12–20', 'Elbow pinned to side']]],
+    ['Hips and core', [['Hip Flexor Stretch', 2, '30–60 sec each side', 'Squeeze glute, slight pelvic tuck'], ['Glute Bridge (pause)', 2, '10–15', '2 sec hold at top, ribs down'], ['Dead Bug', 2, '6–10 each side', 'Slow, low back flat']]],
+    ['Back, optional', [['Band Lat Pulldown', 2, '10–15', 'Pull elbows to ribs, shoulders down'], ['Straight-Arm Pulldown', 2, '12–15', 'Keep arms straight, controlled']], true]
+  ];
+  const REST_REQUIRED = REST.filter(g => !g[2]).reduce((a, g) => a.concat(g[1].map(i => i[0])), []);
+
+  // Which session of each workout (and of the rest list) is on screen. Recomputed when you open the app,
+  // switch workouts or come back to a tab, so a finished session stays visible only while you stay on it.
+  const CN = { A: 0, B: 0 };
+  let RN = 0;
+  function refreshSessions() {
+    CN.A = freshSession(S.log, TODAY, 'A', WORKOUTS);
+    CN.B = freshSession(S.log, TODAY, 'B', WORKOUTS);
+    RN = freshRest(S.rest, TODAY, REST_REQUIRED);
+  }
+  S.set.wk = pickWorkout(S.log, TODAY, S.set.wk, S.set.wkd === TODAY, WORKOUTS);
+  refreshSessions();
+
+  function loadLocal() { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } }
+  function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
+
+  const typing = () => !!(document.activeElement && document.activeElement.tagName === 'INPUT');
+
+  // ---- backup status chip
+  const sync = { state: 'checking', at: 0, why: '' };
+  const SYNC_LABEL = { checking: 'Checking…', local: 'This phone only', reconnect: 'Tap to reconnect', offline: 'Will back up online', pending: 'Saving…', saving: 'Saving…', saved: 'Backed up', error: 'Not saved' };
+  const SYNC_CLASS = { checking: 's-Y', local: 's-Y', reconnect: 's-Y', offline: 's-Y', pending: 's-Y', saving: 's-Y', saved: 's-G', error: 's-R' };
+  const chipHtml = () => `<button class="sync ${SYNC_CLASS[sync.state]}" data-act="sync">${SYNC_LABEL[sync.state]}</button>`;
+  function setSync(state, why) {
+    sync.state = state; if (why) sync.why = why;
+    document.querySelectorAll('.sync').forEach(b => { b.className = 'sync ' + SYNC_CLASS[state]; b.textContent = SYNC_LABEL[state]; });
+    if (tab === 'hist' && !typing()) render();
+  }
+
+  // ---- Google Drive backup. One private file (workout-log.json) in this app's hidden Drive folder.
+  // Local storage stays the fast path. Both copies are merged, newest entry wins.
+  const GCLIENT = '';
+  const GSCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+  const GFILE = 'workout-log.json';
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const clientId = () => lsGet('wl-gclient') || GCLIENT;
+  let token = null, tokenExp = 0, tokenClient = null, fileId = null, cloudReady = false, timer = null, busy = false, again = false;
+
+  function loadGsi() {
+    return new Promise((res, rej) => {
+      if (window.google && google.accounts && google.accounts.oauth2) return res();
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client'; s.onload = res; s.onerror = () => rej(new Error('offline'));
+      document.head.appendChild(s);
+    });
+  }
+  // interactive: false tries to get a token with no screen (prompt none); true may open Google's sign-in.
+  async function getToken(interactive) {
+    if (token && Date.now() < tokenExp - 60000) return token;
+    await loadGsi();
+    return new Promise((res, rej) => {
+      if (!tokenClient) tokenClient = google.accounts.oauth2.initTokenClient({ client_id: clientId(), scope: GSCOPE, callback: () => {} });
+      tokenClient.callback = r => {
+        if (r.error) return rej(new Error(r.error));
+        token = r.access_token; tokenExp = Date.now() + (r.expires_in || 3600) * 1000; lsSet('wl-gdrive', '1'); res(token);
+      };
+      tokenClient.error_callback = e => rej(new Error((e && e.type) || 'popup'));
+      tokenClient.requestAccessToken({ prompt: interactive ? '' : 'none' });
+    });
+  }
+  async function gfetch(url, opts, retried) {
+    const t = await getToken(false);
+    const r = await fetch(url, Object.assign({}, opts, { headers: Object.assign({ Authorization: 'Bearer ' + t }, (opts && opts.headers) || {}) }));
+    if (r.status === 401 && !retried) { token = null; return gfetch(url, opts, true); }
+    if (!r.ok) throw new Error('drive ' + r.status);
+    return r;
+  }
+  async function findFile() {
+    const q = encodeURIComponent("name='" + GFILE + "'");
+    const r = await gfetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q=' + q);
+    const j = await r.json();
+    return j.files && j.files[0] ? j.files[0].id : null;
+  }
+  async function readFile(id) { const r = await gfetch('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media'); return r.json(); }
+  async function writeFile(payload) {
+    const body = JSON.stringify(payload);
+    if (fileId) { await gfetch('https://www.googleapis.com/upload/drive/v3/files/' + fileId + '?uploadType=media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body }); return; }
+    const b = 'wlbound' + Date.now();
+    const multi = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: GFILE, parents: ['appDataFolder'] }) + '\r\n--' + b + '\r\nContent-Type: application/json\r\n\r\n' + body + '\r\n--' + b + '--';
+    const r = await gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: multi });
+    fileId = (await r.json()).id;
+  }
+  function pruneRest() {
+    const keys = Object.keys(S.rest).sort().slice(-60), o = {};
+    keys.forEach(k => { o[k] = S.rest[k]; });
+    return o;
+  }
+  // Sorts a failure into: no signal, Google wants a fresh approval, or a real error.
+  const whyFail = e => {
+    const m = String((e && e.message) || e);
+    if (/offline|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'offline';
+    if (/interaction_required|popup|access_denied|immediate_failed|login_required|user_logged_out|consent_required|drive 401/i.test(m)) return 'reconnect';
+    return 'error';
+  };
+  function queueCloud() {
+    if (!cloudReady) return;
+    if (!navigator.onLine) { setSync('offline'); return; }
+    setSync('pending'); clearTimeout(timer); timer = setTimeout(pushCloud, 900);
+  }
+  async function pushCloud() {
+    if (busy) { again = true; return; }
+    busy = true; setSync('saving');
+    let state = 'saved', why = '';
+    try {
+      const payload = { v: 1, log: S.log, rest: pruneRest(), set: S.set };
+      await writeFile(payload);
+      const back = await readFile(fileId);
+      if (!back || !Array.isArray(back.log) || back.log.length !== payload.log.length) throw new Error('verify');
+    } catch (e) {
+      state = whyFail(e);
+      if (/drive 404/.test(String(e.message))) fileId = null;
+      why = state === 'reconnect' ? 'Google needs you to approve access again.' : state === 'error' ? 'The last save to Drive did not go through (' + e.message + ').' : '';
+    }
+    busy = false;
+    if (again) { again = false; queueCloud(); return; }
+    if (state === 'saved') { sync.at = Date.now(); setSync('saved'); } else setSync(state, why);
+  }
+  function mergeRemote(R) {
+    if (!R || typeof R !== 'object') return;
+    const m = new Map();
+    for (const e of S.log) m.set(ek(e), e);
+    for (const e of (R.log || [])) { const k = ek(e), l = m.get(k); if (!l || e.t > l.t) m.set(k, e); }
+    S.log = [...m.values()];
+    if (R.set && (R.set.st || 0) > (S.set.st || 0)) S.set = Object.assign({}, S.set, R.set);
+    for (const [d, v] of Object.entries(R.rest || {})) { const l = S.rest[d]; if (!l || v.t > l.t) S.rest[d] = v; }
+  }
+  // Sign in (or quietly reuse the earlier approval), merge the Drive file with this phone, then save the result back.
+  async function connect(interactive) {
+    if (!clientId()) { setSync('local', 'Add your Google client ID in History to turn on Drive backup.'); return; }
+    if (!navigator.onLine) { setSync(lsGet('wl-gdrive') ? 'offline' : 'local'); return; }
+    setSync('checking');
+    try {
+      await getToken(interactive);
+      fileId = await findFile();
+      if (fileId) {
+        mergeRemote(await readFile(fileId));
+        S.set.wk = pickWorkout(S.log, TODAY, S.set.wk, S.set.wkd === TODAY, WORKOUTS);
+        checkDeload(); refreshSessions(); saveLocal(); render();
+      }
+      cloudReady = true;
+      await pushCloud();
+    } catch (e) {
+      const st = whyFail(e);
+      setSync(st, st === 'reconnect' ? 'Tap to sign in to Google again.' : st === 'error' ? 'Could not reach Google Drive (' + e.message + ').' : '');
+    }
+  }
+  function initCloud() {
+    if (!clientId()) { setSync('local', 'Add your Google client ID in History to turn on Drive backup.'); return; }
+    if (lsGet('wl-gdrive')) connect(false); else setSync('local', 'Tap to connect Google Drive and back up your log.');
+  }
+
+  function changed(settings) { if (settings) S.set.st = Date.now(); saveLocal(); queueCloud(); }
+
+  // ---- data helpers
+  const list = () => WORKOUTS[S.set.wk];
+  const curSess = wk => ({ d: TODAY, w: wk, n: CN[wk] });
+  const keyFor = (wk, ex) => [TODAY, wk, ex, CN[wk]].join('|');
+  const draftKey = (wk, ex) => wk + '|' + CN[wk] + '|' + ex;
+  const entryFor = (wk, ex) => liveLog(S.log).find(e => ek(e) === keyFor(wk, ex));
+  // Bodyweight: what was last typed, else what the last logged workout recorded, else the starting value.
+  const DEFAULT_BWT = 196;
+  function bodyweight() {
+    if (S.set.bwt > 0) return S.set.bwt;
+    let last = null;
+    for (const e of liveLog(S.log)) if (e.bwt > 0 && laterThan(e, last)) last = e;
+    return last ? last.bwt : DEFAULT_BWT;
+  }
+  const planFor = (wk, ex) => deloadPlan(S.log, curSess(wk), ex, S.set.dls || TODAY, isBw(ex), bodyweight());
+  // Sets are chosen per superset, separately for workouts A and B.
+  const setsFor = (wk, ss) => (S.set.ss && S.set.ss[wk + ss]) || S.set.sets;
+  const plannedSets = (wk, ex) => {
+    const k = setsFor(wk, WORKOUTS[wk].find(x => x.name === ex).ss);
+    return S.set.deload ? deloadSets(k) : k;
+  };
+  function setDeload(on) {
+    S.set.deload = on; S.set.dls = on ? TODAY : ''; S.dr.m = {}; S.dr.mode = {};
+    Object.keys(picked).forEach(x => delete picked[x]);
+    changed(true);
+  }
+  // A deload switches itself off after a week.
+  function checkDeload() {
+    if (!S.set.deload) return;
+    if (!S.set.dls) { S.set.dls = TODAY; changed(true); }
+    else if (dayNum(TODAY) - dayNum(S.set.dls) >= DELOAD_DAYS) setDeload(false);
+  }
+  function weightFor(wk, ex) {
+    const k = draftKey(wk, ex);
+    if (S.dr.m[k] != null) return S.dr.m[k];
+    const en = entryFor(wk, ex);
+    if (en) return en.wt;
+    const nw = S.set.deload ? planFor(wk, ex).wt : nextWeight(S.log, curSess(wk), ex, isBw(ex));
+    return nw == null ? 0 : nw;
+  }
+  // Which set a rep tap fills: the one picked by hand, else the next empty one, else the last.
+  function slotsFor(wk, ex) {
+    const en = entryFor(wk, ex);
+    const rs = en ? setsOf(en) : [];
+    const n = en ? Math.max(en.k || 1, rs.length) : plannedSets(wk, ex);
+    let j = picked[draftKey(wk, ex)];
+    if (j == null || j >= n) { j = 0; while (j < n && rs[j] != null) j++; if (j === n) j = n - 1; }
+    return { en, rs, n, j };
+  }
+  // Rest timer: starts when every exercise in a superset has logged the same new round.
+  const REST_SECS = 90;
+  const rested = {}; // rounds already timed, per superset in this session
+  let restEnd = 0, restTick = null, restAt = null, restOver = false;
+  const roundsDone = (wk, ss) => Math.min(...WORKOUTS[wk].filter(x => x.ss === ss).map(x => { const e = entryFor(wk, x.name); return e ? filled(setsOf(e)).length : 0; }));
+  const restLeft = () => Math.max(0, Math.ceil((restEnd - Date.now()) / 1000));
+  const clock = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+  // The timer sits directly under the superset that was just done.
+  const restHtml = (wk, ss) => (restEnd && restAt.wk === wk && restAt.ss === ss ? `<div class="timer ${restOver ? 'over' : ''}" id="timer" role="timer"><span class="tlab" id="tlab">${restOver ? 'Go' : 'Rest'}</span><b class="num" id="tleft">${clock(restLeft())}</b><button class="btn" data-act="more30">+30s</button><button class="btn" data-act="skip">Skip</button></div>` : '');
+  // Re-drawing while a number is being typed would close the keypad.
+  function stopRest() { clearInterval(restTick); restEnd = 0; restOver = false; }
+  function drawRest() {
+    const left = restLeft(), t = $('#timer');
+    if (t) $('#tleft').textContent = clock(left);
+    if (!left && !restOver) {
+      restOver = true;
+      try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+      if (!typing()) render();
+    }
+    if (restEnd - Date.now() < -8000 && !typing()) { stopRest(); render(); }
+  }
+  function startRest(secs, at) {
+    stopRest(); restAt = at; restEnd = Date.now() + secs * 1000;
+    restTick = setInterval(drawRest, 250); render();
+    const t = $('#timer'); if (t) t.scrollIntoView({ block: 'nearest' });
+  }
+  // Supersets alternate: a new set waits until the other exercise has caught up. Fixing a logged set is always allowed.
+  function waitFor(wk, ex) {
+    const { rs, j } = slotsFor(wk, ex);
+    if (rs[j] != null) return null;
+    const ss = WORKOUTS[wk].find(x => x.name === ex).ss, mine = filled(rs).length;
+    const behind = WORKOUTS[wk].find(x => { if (x.ss !== ss || x.name === ex) return false; const e = entryFor(wk, x.name); return (!e || !isDone(e)) && (e ? filled(setsOf(e)).length : 0) < mine; });
+    return behind ? behind.name : null;
+  }
+  function logReps(wk, ex, reps) {
+    if (waitFor(wk, ex)) return;
+    const ss = WORKOUTS[wk].find(x => x.name === ex).ss;
+    const rkey = wk + '|' + CN[wk] + '|' + ss, before = roundsDone(wk, ss);
+    const [mn, mx] = rangeOf(ex);
+    const key = keyFor(wk, ex), now = Date.now();
+    const { en: cur, rs: old, n, j } = slotsFor(wk, ex);
+    const rs = Array.from({ length: Math.max(old.length, j + 1) }, (_, x) => (old[x] == null ? null : old[x]));
+    const clearing = rs[j] === reps;
+    rs[j] = clearing ? null : reps;
+    if (clearing) picked[draftKey(wk, ex)] = j; else delete picked[draftKey(wk, ex)];
+    if (!filled(rs).length) { S.log = S.log.map(e => ek(e) === key ? Object.assign({}, e, { x: true, t: now }) : e); }
+    else {
+      const k = cur ? cur.k || 1 : n;
+      const rec = { d: TODAY, w: wk, e: ex, n: CN[wk], wt: weightFor(wk, ex), r: filled(rs)[0], rs, k, s: statusSets(rs, k, mn, mx), i: stepOf(ex), bwt: bodyweight(), t: now, o: cur && cur.o != null ? cur.o : now };
+      if (cur ? cur.dl : S.set.deload) { rec.dl = true; rec.s = 'YELLOW'; }
+      S.log = S.log.filter(e => ek(e) !== key); S.log.push(rec);
+    }
+    // A newly logged set hands over to the other exercise, so close any card that was opened by hand.
+    const fresh = !clearing && old[j] == null;
+    if (fresh) WORKOUTS[wk].filter(x => x.ss === ss).forEach(x => forced.delete(x.name));
+    changed(false); render();
+    if (fresh) { const c = document.querySelector('.card .body'); if (c) c.closest('.card').scrollIntoView({ block: 'nearest' }); }
+    const after = roundsDone(wk, ss);
+    const allDone = WORKOUTS[wk].every(x => { const e = entryFor(wk, x.name); return !!e && isDone(e); });
+    // No rest after the last superset's final round, even if something earlier was left unlogged.
+    const lastDone = ss === WORKOUTS[wk][WORKOUTS[wk].length - 1].ss && WORKOUTS[wk].filter(x => x.ss === ss).every(x => { const e = entryFor(wk, x.name); return !!e && isDone(e); });
+    if (allDone || lastDone) { stopRest(); render(); }
+    else if (after > before && after > (rested[rkey] || 0)) { rested[rkey] = after; startRest(REST_SECS, { wk, ss }); }
+  }
+  // Changing Sets applies to a workout still in progress. A finished one is left alone.
+  function setSets(wk, ss, k) {
+    const now = Date.now();
+    const names = WORKOUTS[wk].filter(x => x.ss === ss).map(x => x.name);
+    if (!(isComplete(S.log, TODAY, wk, WORKOUTS) && latestSession(S.log, TODAY, wk) === CN[wk])) {
+      S.log = S.log.map(e => (e.x || e.d !== TODAY || e.w !== wk || sessN(e) !== CN[wk] || !names.includes(e.e)) ? e
+        : Object.assign({}, e, { rs: setsOf(e), k: e.dl ? deloadSets(k) : k, s: e.dl ? 'YELLOW' : statusSets(setsOf(e), k, ...rangeOf(e.e)), t: now }));
+    }
+    S.set.ss = Object.assign({}, S.set.ss, { [wk + ss]: k });
+    names.forEach(n => delete picked[draftKey(wk, n)]);
+    changed(true); render();
+  }
+  function setWeight(wk, ex, val) {
+    const v = Math.max(isBw(ex) ? -300 : 0, r05(val));
+    if (isNaN(v)) return;
+    S.dr.m[draftKey(wk, ex)] = v;
+    const cur = S.log.find(e => !e.x && ek(e) === keyFor(wk, ex));
+    if (cur) { cur.wt = v; cur.t = Date.now(); changed(false); } else saveLocal();
+    render();
+  }
+
+  // Back to a first-run state. Erased entries stay as newer "erased" markers so no older copy can bring them back,
+  // and the save that follows replaces the account copy.
+  function resetAll() {
+    const now = Date.now();
+    S.log = S.log.map(e => (e.x ? e : Object.assign({}, e, { x: true, t: now })));
+    Object.keys(S.rest).forEach(d => { S.rest[d] = { c: [], t: now }; });
+    S.set = { wk: 'A', wkd: '', sets: 1, range: '6-8', deload: false, inc: 2.5, bwt: 0, st: now };
+    S.dr = { d: TODAY, m: {}, mode: {} };
+    forced = new Set(); csvText = ''; importOpen = false; importMsg = ''; histMore = 30;
+    stopRest(); Object.keys(rested).forEach(k => delete rested[k]);
+    refreshSessions();
+    changed(false); render(); toast('Everything reset.');
+  }
+
+  // Pull-ups and dips: the number typed is always positive; Assisted or Weighted decides the sign.
+  function modeFor(wk, ex) {
+    const w = weightFor(wk, ex);
+    if (w < 0) return 'assist';
+    if (w > 0) return 'added';
+    return S.dr.mode[draftKey(wk, ex)] || 'assist';
+  }
+  function setMode(wk, ex, m) {
+    S.dr.mode[draftKey(wk, ex)] = m;
+    const w = Math.abs(weightFor(wk, ex));
+    setWeight(wk, ex, m === 'assist' ? -w : w);
+  }
+
+  // ---- views
+  const dayLabel = d => new Date(d + 'T12:00:00').toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
+  function arrowFor(s, bw, wt) {
+    if (s === 'GREEN') return bw && wt < 0 ? '▲ Less assist' : '▲ Add weight';
+    if (s === 'RED') return bw && wt <= 0 ? '▼ More assist' : '▼ Drop';
+    return '● Hold';
+  }
+
+  function trainView() {
+    const wk = S.set.wk, ex = list();
+    const logged = ex.map(x => entryFor(wk, x.name));
+    const isFin = e => !!e && isDone(e);
+    const nDone = logged.filter(isFin).length;
+    let cur = null;
+    for (let i = 0; i < ex.length; i++) if (!isFin(logged[i])) { cur = ex[i].ss; break; }
+    const seg = (items, val, act) => `<div class="seg">${items.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${String(v) === String(val)}">${l}</button>`).join('')}</div>`;
+    let h = `<div class="top">
+      <div class="toprow"><span class="date">${dayLabel(TODAY)}</span>${chipHtml()}<span class="count num">${nDone} / ${ex.length}</span></div>
+      <div class="seg big">${['A', 'B'].map(w => `<button data-act="wk" data-v="${w}" aria-pressed="${w === wk}">Workout ${w}</button>`).join('')}</div>
+      <div class="prog" aria-hidden="true">${logged.map(e => `<i class="${isFin(e) ? 's-' + STATUS_CODE[e.s] : ''}"></i>`).join('')}</div>
+    </div>
+    <div class="opts">
+      <div class="opt"><span class="lab">Week</span>${seg([['n', 'Normal'], ['d', 'Deload']], S.set.deload ? 'd' : 'n', 'deload')}</div>
+      <div class="opt"><span class="lab">Bodyweight (lbs)</span><input class="bwin num" id="bwin" inputmode="decimal" placeholder="wt" value="${fmt(bodyweight())}" aria-label="Your bodyweight"></div>
+    </div>`;
+    const why = !S.set.deload && !(S.set.dlx && dayNum(TODAY) - dayNum(S.set.dlx) < 7) ? deloadReason(S.log, TODAY) : null;
+    if (why) h += `<div class="note">${why} A deload week is due.<div class="btnrow" style="margin:10px 0 0"><button class="btn primary" data-act="deload" data-v="d">Start deload</button><button class="btn" data-act="later">Not now</button></div></div>`;
+    if (S.set.deload) h += `<div class="note">Deload until ${dayLabel(new Date((dayNum(S.set.dls || TODAY) + DELOAD_DAYS - 1) * 864e5).toISOString().slice(0, 10))}. Keep it very easy.</div>`;
+    if (nDone === ex.length && logged.some(e => e.dl)) h += `<div class="done">Deload session logged.</div>`;
+    else if (nDone === ex.length) {
+      const g = logged.filter(e => e.s === 'GREEN').length;
+      h += `<div class="done">Session logged. ${g} of ${ex.length} exercises earned a progression. Leave this screen or reopen the app and a fresh session starts with the new weights.</div>`;
+    }
+    let lastSS = '';
+    // Only the exercise whose turn it is opens: fewest sets logged, first in order on a tie, or the one tapped.
+    const count = x => { const e = entryFor(wk, x.name); return e ? filled(setsOf(e)).length : 0; };
+    const pending = ex.filter((x, i) => x.ss === cur && !isFin(logged[i]));
+    const turn = pending.filter(x => count(x) === Math.min(...pending.map(count)));
+    const active = (turn.find(x => forced.has(x.name)) || turn[0] || {}).name;
+    // Every exercise stays closed until the rest is over or skipped.
+    const holding = restEnd > Date.now() && restAt.wk === wk;
+    ex.forEach((x, i) => {
+      if (x.ss !== lastSS) { if (lastSS) h += '</div>' + restHtml(wk, lastSS); h += `<div class="ss"><div class="sslab">Superset ${x.ss}<div class="sssets" role="group" aria-label="Sets for superset ${x.ss}">Sets<div class="seg">${[1, 2, 3].map(n => `<button data-act="sets" data-ss="${x.ss}" data-v="${n}" aria-pressed="${setsFor(wk, x.ss) === n}">${n}</button>`).join('')}</div></div></div>`; lastSS = x.ss; }
+      const [mn, mx] = rangeOf(x.name);
+      const en = logged[i], wt = weightFor(wk, x.name), prev = prevEntry(S.log, curSess(wk), x.name);
+      const fin = isFin(en), slot = slotsFor(wk, x.name);
+      const open = (x.name === active && !holding) || forced.has(x.name);
+      const pill = !en ? '' : fin ? (en.dl ? '<span class="pill none">Deload</span>' : `<span class="pill s-${STATUS_CODE[en.s]}">${arrowFor(en.s, x.bw, en.wt)}</span>`) : `<span class="pill none">${filled(setsOf(en)).length} of ${en.k} sets</span>`;
+      const wlabel = show(x.name, wt);
+      if (!open) {
+        h += `<section class="card ${en ? 'logged' : ''}"><button class="head" data-act="toggle" data-i="${i}">
+          <div><div class="name">${x.name}</div>${en ? '' : `<div class="sub num">${prev ? 'Last ' + show(x.name, prev.wt) + ' × ' + repsText(prev) + ' · now ' + wlabel : 'First time'}</div>`}</div>
+          <div class="right">${en ? `<span class="val num">${wlabel} × ${repsText(en)}</span>${pill}` : `<span class="pill none">${wlabel}</span>`}</div>
+        </button></section>`;
+        return;
+      }
+      const dl = en ? !!en.dl : S.set.deload;
+      const plan = dl ? planFor(wk, x.name) : null;
+      const target = plan ? plan.reps || Math.round(mn / 2) : null;
+      let hint;
+      if (plan) hint = plan.wt == null ? `Deload. Pick an easy weight, about ${target} reps.`
+        : plan.half ? `Deload, second half: half load, about ${target} reps.`
+        : `Deload, first half: your block's starting weight, about ${target} reps.`;
+      else if (prev) hint = `Last ${show(x.name, prev.wt)} × ${repsText(prev)} · ${arrowFor(prev.s, x.bw, prev.wt)}`;
+      else hint = x.name === 'Calf Raise' ? 'First time. Leave at 0 for bodyweight, or type what you hold.' : x.bw ? 'First time. Type your assist number, or pick Weighted.' : 'First time. Tap the weight to type your start.';
+      const mode = x.bw ? modeFor(wk, x.name) : null;
+      const wlab = x.bw ? (wt === 0 ? '0 = bodyweight, no assist or added' : wt < 0 ? 'Pulley assist (lbs)' : 'Added weight (lbs)') : x.name === 'Calf Raise' ? (wt ? 'Added weight (lbs)' : '0 = bodyweight only') : (wt ? 'Weight (lbs)' : 'Set start weight (lbs)');
+      const wait = waitFor(wk, x.name);
+      let chips = '';
+      const lo = dl ? Math.max(1, target - 2) : mn - 1, hi = dl ? lo + 4 : mx;
+      for (let r = lo; r <= hi; r++) {
+        const s = dl ? (r === target ? 'G' : 'Y') : STATUS_CODE[statusFor(r, mn, mx)];
+        chips += `<button class="chip s-${s} num" data-act="reps" data-i="${i}" data-v="${r}" aria-pressed="${slot.rs[slot.j] === r}" ${wait ? 'disabled' : ''}>${!dl && r === mx ? r + '+' : !dl && r === lo ? '≤' + r : r}</button>`;
+      }
+      h += `<section class="card ${en ? 'logged' : ''}"><button class="head" data-act="toggle" data-i="${i}">
+          <div><div class="name">${x.name}</div><div class="sub num">${hint}</div></div>
+          ${pill}
+        </button>
+        <div class="body">
+          ${x.bw ? `<div class="seg">${[['assist', 'Assisted'], ['added', 'Weighted']].map(([m, l]) => `<button data-act="mode" data-i="${i}" data-v="${m}" aria-pressed="${mode === m}">${l}</button>`).join('')}</div>` : ''}
+          <div class="wtbox"><input class="wt" id="wt-${i}" data-i="${i}" inputmode="decimal" value="${fmt(Math.abs(wt))}" aria-label="Weight for ${x.name}"><small>${wlab}</small></div>
+          ${wt > 0 && !dl ? `<div class="warm num">Warm-up ${fmt(r05(wt * 0.5))} · ${fmt(r05(wt * 0.7))} lbs</div>` : ''}
+          ${x.bw ? `<div class="warm num">Total load ${fmt(r05(bodyweight() + wt))} lbs</div>` : ''}
+          ${slot.n > 1 ? `<div class="sets">${Array.from({ length: slot.n }, (_, q) => `<button class="set num" data-act="slot" data-i="${i}" data-v="${q}" aria-pressed="${q === slot.j}"><small>Set ${q + 1}</small><b>${slot.rs[q] == null ? '–' : slot.rs[q]}</b></button>`).join('')}</div>` : ''}
+          <div><div class="repslab"><span>${wait ? 'Do ' + wait + ' first' : slot.n > 1 ? 'Tap reps for set ' + (slot.j + 1) : 'Tap reps to log'}</span><span>${wait ? '' : slot.rs[slot.j] != null ? 'Tap again to clear' : dl ? 'Aim for ' + target : mn + '–' + mx + ' range'}</span></div><div class="chips" style="margin-top:8px;grid-template-columns:repeat(${hi - lo === 5 ? 3 : hi - lo > 4 ? 4 : hi - lo + 1},1fr)">${chips}</div></div>
+        </div></section>`;
+    });
+    if (lastSS) h += '</div>' + restHtml(wk, lastSS);
+    return h;
+  }
+
+  function restView() {
+    const key = restKeyFor(TODAY, RN);
+    const done = (S.rest[key] && S.rest[key].c) || [];
+    const total = REST.reduce((a, g) => a + g[1].length, 0);
+    const finished = REST_REQUIRED.every(r => done.includes(r));
+    let h = `<div class="titlerow"><h1>Rest day</h1>${chipHtml()}</div><p class="lede num">${done.length} of ${total} done. Tap a row when finished.</p>`;
+    if (finished) h += `<div class="done">Rest routine done. Leave this tab or reopen the app and the list starts fresh.</div>`;
+    REST.forEach(([g, items]) => {
+      h += `<div class="rest-group"><div class="sslab">${g}</div>`;
+      items.forEach(([n, sets, reps, cue]) => {
+        const on = done.includes(n);
+        h += `<button class="row" data-act="rest" data-n="${n}" aria-pressed="${on}"><span class="box" aria-hidden="true">${on ? '✓' : ''}</span>
+          <span><span class="rname">${n}</span><br><span class="rmeta num">${sets} × ${reps} · ${cue}</span></span></button>`;
+      });
+      h += '</div>';
+    });
+    return h;
+  }
+
+  function csv() {
+    const rows = liveLog(S.log).slice().sort((a, b) => (a.d === b.d ? ordKey(a) - ordKey(b) : a.d < b.d ? -1 : 1));
+    const q = v => (/[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v);
+    return ['Date,Workout,Exercise,Weight,Reps,Status,Next Increment,Session,Set Reps,Sets,Deload,Bodyweight'].concat(rows.map(e => [e.d, 'Workout ' + e.w, q(e.e), e.wt, e.r, e.s, e.i, sessN(e), setsOf(e).map(r => (r == null ? '-' : r)).join(' '), e.k || 1, e.dl ? 'yes' : '', e.bwt || ''].join(','))).join('\n');
+  }
+  const escHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  // Editing a past entry. The typed values live here so a redraw can't lose them.
+  let edit = null;
+  const findEntry = key => liveLog(S.log).find(e => ek(e) === key);
+  function startEdit(key) {
+    const e = findEntry(key);
+    if (!e) return;
+    const rs = setsOf(e), n = Math.max(e.k || 1, rs.length);
+    edit = { k: key, wt: fmt(Math.abs(e.wt)), mode: e.wt > 0 ? 'added' : 'assist', bwt: e.bwt ? fmt(e.bwt) : '', reps: Array.from({ length: n }, (_, i) => (rs[i] == null ? '' : String(rs[i]))), del: false };
+  }
+  const num = v => parseFloat(String(v).replace(',', '.'));
+  function editForm(e) {
+    const bw = isBw(e.e);
+    const field = (label, f, val, i) => `<label class="fld"><span>${label}</span><input class="ed num" data-f="${f}" ${i == null ? '' : `data-n="${i}"`} inputmode="${f === 'reps' ? 'numeric' : 'decimal'}" value="${escHtml(val).replace(/"/g, '&quot;')}"></label>`;
+    return `<div class="edit"><b>${e.e}</b>
+      ${bw ? `<div class="seg">${[['assist', 'Assisted'], ['added', 'Weighted']].map(([m, l]) => `<button data-act="edmode" data-v="${m}" aria-pressed="${edit.mode === m}">${l}</button>`).join('')}</div>` : ''}
+      <div class="flds">${field('Weight (lbs)', 'wt', edit.wt)}${field('Bodyweight (lbs)', 'bwt', edit.bwt)}</div>
+      <div class="flds">${edit.reps.map((r, i) => field(edit.reps.length > 1 ? 'Reps, set ' + (i + 1) : 'Reps', 'reps', r, i)).join('')}</div>
+      <div class="btnrow" style="margin:0"><button class="btn primary" data-act="edsave">Save</button><button class="btn" data-act="edcancel">Cancel</button><button class="btn warn" data-act="eddel">Delete</button></div></div>`;
+  }
+  // Records an edit, then brings the Train screen in line with it.
+  function afterEdit(e) {
+    if (e.d === TODAY) delete S.dr.m[e.w + '|' + sessN(e) + '|' + e.e];
+    edit = null; refreshSessions(); changed(false); render();
+  }
+  function saveEdit() {
+    const e = findEntry(edit.k);
+    if (!e) { edit = null; render(); return; }
+    const rs = edit.reps.map(v => (String(v).trim() === '' ? null : Math.round(num(v))));
+    const w = String(edit.wt).trim() === '' ? 0 : Math.abs(num(edit.wt));
+    if (rs.some(r => r !== null && !(r >= 0)) || isNaN(w)) { toast('Use numbers only.'); return; }
+    if (!filled(rs).length) { toast('Enter reps for at least one set, or tap Delete.'); return; }
+    const wt = isBw(e.e) && edit.mode === 'assist' && w ? -r05(w) : r05(w);
+    const b = num(edit.bwt), now = Date.now(), k = Math.max(e.k || 1, rs.length);
+    const next = Object.assign({}, e, { wt, rs, k, r: filled(rs)[0], s: e.dl ? 'YELLOW' : statusSets(rs, k, ...rangeOf(e.e)), t: now });
+    // Bodyweight belongs to the whole workout, so every exercise in it gets the new number.
+    S.log = S.log.map(x => {
+      const same = !x.x && x.d === e.d && x.w === e.w && sessN(x) === sessN(e);
+      const y = ek(x) === edit.k && !x.x ? next : x;
+      return same && b > 0 && x.bwt !== b ? Object.assign({}, y, { bwt: b, t: now }) : y;
+    });
+    // Correcting the latest workout's bodyweight also corrects the number carried forward.
+    if (b > 0 && !liveLog(S.log).some(x => laterThan(x, e) && !(x.d === e.d && x.w === e.w && sessN(x) === sessN(e)))) { S.set.bwt = b; S.set.st = now; }
+    afterEdit(e); toast('Saved.');
+  }
+  function deleteEntry() {
+    const e = findEntry(edit.k);
+    if (!e) { edit = null; render(); return; }
+    const now = Date.now();
+    S.log = S.log.map(x => (ek(x) === edit.k ? Object.assign({}, x, { x: true, t: now }) : x));
+    afterEdit(e); toast('Deleted.');
+  }
+  function historyView() {
+    const groups = new Map();
+    liveLog(S.log).forEach(e => { const k = [e.d, e.w, sessN(e)].join('|'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); });
+    const sessions = [...groups.values()].map(rows => ({ d: rows[0].d, w: rows[0].w, rows, t: Math.max(...rows.map(ordKey)) }))
+      .sort((a, b) => (a.d === b.d ? b.t - a.t : a.d < b.d ? 1 : -1));
+    let h = `<div class="titlerow"><h1>History</h1>${chipHtml()}</div>`;
+    if (!sessions.length) h += `<p class="empty">Nothing logged yet. Your sessions show up here after the first set you tap.</p>`;
+    else h += `<p class="lede">Tap an exercise to edit or delete it.</p>`;
+    h += `<div class="btnrow">${sessions.length ? '<button class="btn" data-act="csv">Copy as CSV</button>' : ''}<button class="btn" data-act="restore">Restore from CSV</button></div>`;
+    if (importMsg) h += `<div class="note">${escHtml(importMsg)}</div>`;
+    if (importOpen) h += `<div><p class="lede">Paste a CSV you copied earlier, or rows from a spreadsheet. Dates look like 2026-10-21. Entries already logged here are left as they are.</p>
+      <textarea id="importbox" placeholder="Date,Workout,Exercise,Weight,Reps,Status,Next Increment,Session,Set Reps,Sets,Deload,Bodyweight"></textarea>
+      <div class="btnrow"><button class="btn primary" data-act="doimport">Import</button><button class="btn" data-act="cancelimport">Cancel</button></div></div>`;
+    if (csvText) h += `<textarea id="csvbox" readonly>${escHtml(csvText)}</textarea>`;
+    sessions.slice(0, histMore).forEach(s => {
+      const order = WORKOUTS[s.w].map(x => x.name);
+      const rows = s.rows.slice().sort((a, b) => order.indexOf(a.e) - order.indexOf(b.e));
+      h += `<div class="sess"><div class="sesshead"><b>Workout ${s.w}${s.rows.some(e => e.dl) ? ' · Deload' : ''}</b><span>${dayLabel(s.d)}${s.rows.some(e => e.bwt) ? ' · Bodyweight ' + fmt(s.rows.find(e => e.bwt).bwt) + ' lbs' : ''}</span></div>${rows.map(e =>
+        (edit && edit.k === ek(e) ? editForm(e) : `<button class="hrow s-${STATUS_CODE[e.s]}" data-act="edit" data-k="${ek(e)}"><span>${e.e}</span><span class="hv num">${show(e.e, e.wt)} × ${repsText(e)}<i class="dot"></i></span></button>`)).join('')}</div>`;
+    });
+    if (sessions.length > histMore) h += `<div class="btnrow"><button class="btn" data-act="more">Show older</button></div>`;
+    const n = liveLog(S.log).length;
+    const on = !!clientId();
+    h += `<div class="backup"><div class="sslab">Google Drive backup</div>` + (!on
+      ? `<p class="lede">Paste the client ID from your Google Cloud project to turn on automatic backup. It is saved on this phone only.</p><div class="btnrow" style="margin:0"><input class="ed" id="gid" placeholder="123456-abc.apps.googleusercontent.com" style="min-height:48px;flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--surface);color:var(--fg);font:15px var(--font-body)"><button class="btn primary" data-act="gid">Save</button></div>`
+      : `<p class="lede">${sync.state === 'saved' ? 'Backed up. Your log is kept in a private folder in your Google Drive and merged on every open.' : sync.state === 'offline' ? 'No signal. It will back up when you are online.' : sync.state === 'local' || sync.state === 'reconnect' ? 'Not connected yet. Tap Connect and approve access to this app\'s private Drive folder.' : sync.state === 'error' ? escHtml(sync.why || 'The last save did not go through.') : 'Working on it…'}</p><div class="btnrow" style="margin:0">${sync.state === 'saved' || sync.state === 'offline' ? '<button class="btn" data-act="gnow">Back up now</button>' : '<button class="btn primary" data-act="gconnect">Connect Google Drive</button>'}</div>`) + `</div>`;
+    h += `<div class="danger"><button class="btn" data-act="reset">Reset everything</button>
+      <p class="lede">Clears the log, rest checks and settings on this phone and in your Google Drive backup. Copy as CSV first if you want to keep anything.</p></div>`;
+    if (edit && edit.del) { const e = findEntry(edit.k); if (e) h += `<div class="veil"><div class="ask" role="alertdialog" aria-label="Confirm delete"><p>Delete ${e.e} from ${dayLabel(e.d)}?</p><button class="btn warn" data-act="eddelyes">Delete entry</button><button class="btn" data-act="eddelno">Keep it</button></div></div>`; }
+    // The confirmation sits near the top of the screen, well away from the button that opens it.
+    if (resetArmed) h += `<div class="veil"><div class="ask" role="alertdialog" aria-label="Confirm reset"><p>Erase ${n} ${n === 1 ? 'entry' : 'entries'} and reset all settings?</p><button class="btn warn" data-act="doreset">Erase everything</button><button class="btn" data-act="noreset">Cancel</button></div></div>`;
+    return h;
+  }
+
+  function render() {
+    const app = $('#app');
+    app.innerHTML = tab === 'train' ? trainView() : tab === 'rest' ? restView() : historyView();
+    $('#tabs').innerHTML = [['train', 'Train'], ['rest', 'Rest'], ['hist', 'History']].map(([v, l]) => `<button data-act="tab" data-v="${v}" aria-pressed="${tab === v}">${l}</button>`).join('');
+  }
+
+  let toastT;
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3000); }
+
+  let lastRep = -1000; // when the last rep button was tapped; a lagging phone can register one tap twice
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-act]');
+    if (!b) return;
+    wake();
+    const a = b.dataset.act, v = b.dataset.v, i = b.dataset.i, wk = S.set.wk;
+    const x = i != null ? list()[+i] : null;
+    if (a === 'tab') {
+      const was = tab;
+      tab = v; edit = null; resetArmed = false; csvText = ''; importMsg = ''; importOpen = false; window.scrollTo(0, 0);
+      // Coming back to Train or Rest after leaving: a finished workout or rest list starts fresh.
+      if (v !== was && (v === 'train' || v === 'rest')) refreshDay(); else render();
+    }
+    else if (a === 'wk') {
+      // Switching to a workout starts a new session if its last one was finished.
+      if (v !== S.set.wk) CN[v] = freshSession(S.log, TODAY, v, WORKOUTS);
+      S.set.wk = v; S.set.wkd = TODAY; forced = new Set(); changed(true); render();
+    }
+    else if (a === 'reset') { resetArmed = true; render(); }
+    else if (a === 'noreset') { resetArmed = false; render(); }
+    else if (a === 'doreset') { resetArmed = false; resetAll(); }
+    else if (a === 'edit') { startEdit(b.dataset.k); render(); }
+    else if (a === 'edmode') { edit.mode = v; render(); }
+    else if (a === 'edsave') saveEdit();
+    else if (a === 'edcancel') { edit = null; render(); }
+    else if (a === 'eddel') { edit.del = true; render(); }
+    else if (a === 'eddelno') { edit.del = false; render(); }
+    else if (a === 'eddelyes') deleteEntry();
+    else if (a === 'skip') { stopRest(); render(); }
+    else if (a === 'more30') startRest(restLeft() + 30, restAt);
+    else if (a === 'sets') setSets(wk, b.dataset.ss, parseInt(v, 10));
+    else if (a === 'slot') { picked[draftKey(wk, x.name)] = parseInt(v, 10); render(); }
+    else if (a === 'deload') { if ((v === 'd') !== S.set.deload) setDeload(v === 'd'); render(); }
+    else if (a === 'later') { S.set.dlx = TODAY; changed(true); render(); }
+    else if (a === 'toggle') { forced.has(x.name) ? forced.delete(x.name) : forced.add(x.name); render(); }
+    else if (a === 'mode') setMode(wk, x.name, v);
+    else if (a === 'reps') { if (ev.timeStamp - lastRep < 700) return; lastRep = ev.timeStamp; logReps(wk, x.name, parseInt(v, 10)); }
+    else if (a === 'rest') {
+      const key = restKeyFor(TODAY, RN);
+      const cur = S.rest[key] || { c: [], t: 0 };
+      const c = cur.c.includes(b.dataset.n) ? cur.c.filter(n => n !== b.dataset.n) : cur.c.concat(b.dataset.n);
+      S.rest[key] = { c, t: Date.now() }; changed(false); render();
+    }
+    else if (a === 'more') { histMore += 30; render(); }
+    else if (a === 'csv') {
+      const text = csv();
+      const fail = () => { csvText = text; render(); const t = $('#csvbox'); if (t) { t.focus(); t.select(); } };
+      try { navigator.clipboard.writeText(text).then(() => toast('Copied. Paste it into a note or sheet.'), fail); } catch (e) { fail(); }
+    }
+    else if (a === 'restore') { importOpen = true; importMsg = ''; csvText = ''; render(); const t = $('#importbox'); if (t) t.focus(); }
+    else if (a === 'cancelimport') { importOpen = false; render(); }
+    else if (a === 'doimport') {
+      const ta = $('#importbox');
+      const { recs, bad } = toEntries(parseCsv(ta ? ta.value : ''), WORKOUTS, Date.now());
+      const live = new Set(liveLog(S.log).map(ek));
+      let added = 0, skipped = 0;
+      recs.forEach(r => {
+        if (live.has(ek(r))) { skipped++; return; }
+        S.log = S.log.filter(e => ek(e) !== ek(r)); S.log.push(r); live.add(ek(r)); added++;
+      });
+      importMsg = `Added ${added} ${added === 1 ? 'entry' : 'entries'}. ${skipped} already here.` + (bad.length ? ` ${bad.length} ${bad.length === 1 ? 'row' : 'rows'} could not be read (first: row ${bad[0]}).` : '');
+      importOpen = false;
+      if (added) { S.set.wk = pickWorkout(S.log, TODAY, S.set.wk, S.set.wkd === TODAY, WORKOUTS); refreshSessions(); changed(false); }
+      render();
+    }
+    else if (a === 'sync') {
+      if (sync.state === 'saved') toast('Backed up to Google Drive at ' + new Date(sync.at).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }));
+      else if (sync.state === 'local' && !clientId()) { tab = 'hist'; render(); window.scrollTo(0, 0); toast('Add your Google client ID below.'); }
+      else if (sync.state === 'local' || sync.state === 'reconnect' || sync.state === 'error') { toast('Connecting…'); connect(true); }
+      else if (sync.state === 'offline') toast('No signal. It will back up when you are online.');
+      else toast('Working on it…');
+    }
+    else if (a === 'gid') {
+      const v = ($('#gid') ? $('#gid').value : '').trim();
+      if (!/\.apps\.googleusercontent\.com$/.test(v)) { toast('That does not look like a client ID.'); return; }
+      lsSet('wl-gclient', v); tokenClient = null; render(); connect(true);
+    }
+    else if (a === 'gconnect') connect(true);
+    else if (a === 'gnow') { if (cloudReady) pushCloud(); else connect(true); }
+  });
+  document.addEventListener('input', ev => {
+    const el = ev.target;
+    if (!edit || !el.classList || !el.classList.contains('ed')) return;
+    if (el.dataset.f === 'reps') edit.reps[+el.dataset.n] = el.value; else edit[el.dataset.f] = el.value;
+  });
+  document.addEventListener('change', ev => {
+    const el = ev.target;
+    if (el.id === 'bwin') {
+      const b = parseFloat(String(el.value).replace(',', '.'));
+      S.set.bwt = !isNaN(b) && b > 0 ? b : 0;
+      // The workout on screen records the corrected number too.
+      const wk = S.set.wk, v = bodyweight(), now = Date.now();
+      S.log = S.log.map(e => (!e.x && e.d === TODAY && e.w === wk && sessN(e) === CN[wk] ? Object.assign({}, e, { bwt: v, t: now }) : e));
+      changed(true); render();
+      return;
+    }
+    if (el.classList && el.classList.contains('wt')) {
+      const x = list()[+el.dataset.i];
+      const v = Math.abs(parseFloat(String(el.value).replace(',', '.')));
+      if (isNaN(v)) { render(); return; }
+      if (x.bw) {
+        const m = modeFor(S.set.wk, x.name);
+        S.dr.mode[draftKey(S.set.wk, x.name)] = m;
+        setWeight(S.set.wk, x.name, m === 'assist' ? -v : v);
+      } else setWeight(S.set.wk, x.name, v);
+    }
+  });
+  document.addEventListener('focusin', ev => { if (ev.target.classList && (ev.target.classList.contains('wt') || ev.target.classList.contains('ed'))) ev.target.select(); });
+
+  let lock = null;
+  async function wake() { try { if (!lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) { lock = null; } }
+
+  // Coming back to the app (it often stays open in the background): roll over to a new day, move to the next
+  // workout once the current one is finished, and start a fresh session and a fresh rest list.
+  function refreshDay() {
+    const t = todayStr();
+    if (t !== TODAY) { TODAY = t; S.dr = { d: TODAY, m: {}, mode: {} }; }
+    S.set.wk = pickWorkout(S.log, TODAY, S.set.wk, S.set.wkd === TODAY, WORKOUTS);
+    checkDeload();
+    refreshSessions();
+    forced = new Set();
+    render();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    wake();
+    refreshDay();
+    if (cloudReady && (sync.state === 'error' || sync.state === 'offline' || sync.state === 'reconnect')) queueCloud();
+    else if (!cloudReady && lsGet('wl-gdrive') && sync.state !== 'checking') connect(false);
+  });
+  // Also catches midnight while the screen stays on.
+  setInterval(() => { if (todayStr() !== TODAY) refreshDay(); }, 60000);
+
+  window.addEventListener('online', () => { if (cloudReady) queueCloud(); else if (lsGet('wl-gdrive')) connect(false); });
+  window.addEventListener('offline', () => { if (cloudReady) setSync('offline'); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  checkDeload();
+  saveLocal();
+  render();
+  initCloud();
+})();
+</script>
+
+</body></html>
